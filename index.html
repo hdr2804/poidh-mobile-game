@@ -30,7 +30,9 @@
   #app {
     position: relative;
     max-width: 480px;
+    height: 100vh;
     height: 100dvh;
+    height: 100svh; /* smallest viewport: always fully visible, even in in-app browsers */
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -70,7 +72,7 @@
     color:#fff; border-radius: 10px; font-size: 15px; padding: 4px 8px; cursor: pointer;
   }
   #timewrap { height: 6px; background: rgba(255,255,255,.10); margin: 2px 14px 0; border-radius: 99px; overflow: hidden; }
-  #timebar { height: 100%; width: 100%; background: linear-gradient(90deg,#37e08b,#ffd84d); border-radius: 99px; transition: width .2s linear; }
+  #timebar { height: 100%; width: 100%; background: linear-gradient(90deg,#37e08b,#ffd84d); border-radius: 99px; }
   #timebar.low { background: linear-gradient(90deg,#ff5d5d,#ff9f43); }
   /* ---------- Field ---------- */
   #field {
@@ -93,30 +95,44 @@
     position: absolute; top: 0; left: 0;
     display: flex; align-items: center; justify-content: center;
     will-change: transform; cursor: pointer; z-index: 2;
+    touch-action: none;
   }
-  .proof {
-    width: 62px; height: 62px; border-radius: 19px;
+  /* generous invisible hit area around every item (fat-finger friendly) */
+  .item::after { content: ''; position: absolute; inset: -11px; border-radius: inherit; }
+  /* Visuals live on an inner .in span: the game loop owns .item's transform
+     (translate), so the capture/bust pop animations keyframe .in's transform
+     instead. (Keyframing .item's transform replaced the translate and sent
+     captured items streaking to the field's top-left corner; keyframing the
+     independent scale property on .item still dragged it ~35px off-point.) */
+  .item .in {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%;
+  }
+  .proof { width: 62px; height: 62px; }
+  .proof .in {
+    width: 100%; border-radius: 19px;
     background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.06));
     border: 2px solid rgba(255,255,255,.35);
     box-shadow: 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
     font-size: 33px;
   }
-  .proof.golden {
+  .proof.golden .in {
     border-color: #ffd84d;
     background: linear-gradient(160deg, rgba(255,216,77,.45), rgba(255,159,67,.18));
     box-shadow: 0 0 26px rgba(255,216,77,.65), 0 8px 22px rgba(0,0,0,.45);
   }
-  .fake {
-    height: 46px; padding: 0 13px; border-radius: 999px; gap: 6px;
+  .fake { height: 46px; }
+  .fake .in {
+    padding: 0 13px; border-radius: 999px; gap: 6px;
     background: linear-gradient(160deg, #fff6ec, #ffe3c2);
     border: 2px dashed #e0653a;
     color: #7a2d12; font-weight: 800; font-size: 14px; white-space: nowrap;
     box-shadow: 0 8px 22px rgba(0,0,0,.45);
   }
   .fake .bub { font-size: 19px; }
-  .item.captured { animation: capAnim .22s ease-out forwards; }
+  .item.captured .in { animation: capAnim .22s ease-out forwards; }
   @keyframes capAnim { to { transform: scale(1.45) rotate(6deg); opacity: 0; } }
-  .item.busted { animation: bustAnim .3s ease-out forwards; }
+  .item.busted .in { animation: bustAnim .3s ease-out forwards; }
   @keyframes bustAnim { to { transform: scale(.6) rotate(-10deg); opacity: 0; filter: grayscale(1); } }
   .popup {
     position: absolute; z-index: 6; pointer-events: none;
@@ -133,7 +149,13 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; padding: 26px 24px;
     background: rgba(7,10,28,.78); backdrop-filter: blur(3px);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
+  /* auto margins center the content when it fits and let it scroll from the
+     top when it doesn't (short / landscape screens) */
+  .overlay > * { flex-shrink: 0; }
+  .overlay > :first-child { margin-top: auto; }
+  .overlay > :last-child { margin-bottom: auto; }
   .overlay.hidden { display: none; }
   .big-emoji { font-size: 64px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.5)); }
   h1.title { font-size: 31px; font-weight: 900; line-height: 1.12; margin: 12px 0 4px; letter-spacing: .01em; }
@@ -165,6 +187,25 @@
   }
   #foot a { color: #ffd84d; font-weight: 700; text-decoration: none; }
   #foot a:active { text-decoration: underline; }
+  /* the footer strip must never swallow gameplay taps: taps pass through to
+     the game's hit test; the link stays clickable only outside a run */
+  #foot { pointer-events: none; }
+  #foot a { pointer-events: auto; }
+  #app.playing #foot a { pointer-events: none; }
+  /* ---------- Short screens (landscape phones) ---------- */
+  @media (max-height: 520px) {
+    .big-emoji { font-size: 25px; }
+    h1.title { font-size: 20px; margin: 4px 0 2px; }
+    .tagline { font-size: 12px; }
+    .howto { margin: 6px 0 2px; padding: 7px 11px; font-size: 11.5px; line-height: 1.3; }
+    .play-btn { margin-top: 8px; padding: 9px 28px; font-size: 15px; }
+    #finalScore { font-size: 36px; }
+    #score { font-size: 22px; }
+    .overlay { padding: 6px 24px; }
+    /* slimmer chrome = a taller field for the overlays to fit in */
+    #hud { padding-top: 6px; padding-bottom: 4px; }
+    #foot { padding-top: 4px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -234,13 +275,41 @@
   var GAME_LEN = 60;
 
   var best = 0;
-  try { best = parseInt(localStorage.getItem('poidhGameBest') || '0', 10) || 0; } catch (e) {}
+  try {
+    var parsedBest = parseInt(localStorage.getItem('poidhGameBest') || '0', 10);
+    best = (isFinite(parsedBest) && parsedBest > 0) ? Math.min(parsedBest, 999999999) : 0;
+  } catch (e) {}
   bestEl.textContent = 'BEST ' + best;
 
   var state = null;
   var items = [];
+  var dyingEls = [];   // captured/busted elements animating out; removed on a timer
   var rafId = null, lastTs = 0, spawnTimer = 0;
   var muted = false;
+  var paused = false;  // tab hidden mid-run: rAF halted explicitly, resumed on return
+
+  /* Size the app to the *visible* viewport. 100dvh can exceed the visible
+     area in in-app browsers (Warpcast/Chrome custom tabs), which pushed the
+     field's bottom strip — and the icons in it — off-screen, untappable. */
+  function fitApp() {
+    var h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (h) app.style.height = h + 'px';
+  }
+  window.addEventListener('resize', fitApp);
+  window.addEventListener('orientationchange', fitApp);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitApp);
+  fitApp();
+
+  document.addEventListener('visibilitychange', function () {
+    if (!state || !state.running) return;
+    if (document.hidden) {
+      paused = true;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    } else if (paused) {
+      paused = false; lastTs = 0;
+      rafId = requestAnimationFrame(loop);
+    }
+  });
 
   /* ---------- tiny WebAudio bleeps ---------- */
   var actx = null;
@@ -278,14 +347,18 @@
 
   function mult() { return Math.min(5, 1 + Math.floor(state.combo / 8)); }
 
+  var hudCache = {};
+  function setText(el, key, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; }
+  }
   function updateHUD() {
-    scoreEl.textContent = state.score;
+    setText(scoreEl, 'score', String(state.score));
     var m = mult();
-    comboEl.textContent = state.combo >= 2 ? ('COMBO ' + state.combo + ' · ×' + m) : 'COMBO ×1';
+    setText(comboEl, 'combo', state.combo >= 2 ? ('COMBO ' + state.combo + ' · ×' + m) : 'COMBO ×1');
     comboEl.classList.toggle('hot', state.combo >= 2);
-    livesEl.textContent = state.lives > 0 ? '❤️'.repeat(state.lives) : '💔';
-    var pct = Math.max(0, state.timeLeft / GAME_LEN * 100);
-    timebar.style.width = pct + '%';
+    setText(livesEl, 'lives', state.lives > 0 ? '❤️'.repeat(state.lives) : '💔');
+    var pct = Math.round(Math.max(0, state.timeLeft / GAME_LEN * 100) * 10) / 10;
+    if (hudCache.pct !== pct) { hudCache.pct = pct; timebar.style.width = pct + '%'; }
     timebar.classList.toggle('low', state.timeLeft <= 10);
   }
 
@@ -301,31 +374,52 @@
   function spawn(preset) {
     var fw = field.clientWidth;
     var r = Math.random();
-    var fakeChance = 0.14 + (1 - state.timeLeft / GAME_LEN) * 0.12;
+    var prog = 1 - state.timeLeft / GAME_LEN; // 0 at start -> 1 at the buzzer
+    var fakeChance = 0.14 + prog * 0.12;
     var isFake = preset ? !!preset.fake : (r < fakeChance);
     var isGold = !isFake && (preset ? !!preset.gold : (r > 0.965));
     var el = document.createElement('div');
-    var w;
     if (isFake) {
       el.className = 'item fake';
-      el.innerHTML = '<span class="bub">💬</span> trust me bro';
-      w = 132;
+      el.innerHTML = '<span class="in"><span class="bub">💬</span> trust me bro</span>';
     } else {
       el.className = 'item proof' + (isGold ? ' golden' : '');
-      el.textContent = isGold ? '🌟' : PROOFS[Math.floor(Math.random() * PROOFS.length)];
-      w = 62;
+      el.innerHTML = '<span class="in">' + (isGold ? '🌟' : PROOFS[Math.floor(Math.random() * PROOFS.length)]) + '</span>';
     }
-    var x = preset && preset.x != null ? preset.x : (8 + Math.random() * Math.max(10, fw - w - 16));
-    var speedBase = field.clientHeight * (0.24 + (1 - state.timeLeft / GAME_LEN) * 0.30);
+    field.appendChild(el);
+    /* Measure the REAL rendered width — the fake pill is ~141px, not the 132
+       the old code assumed, so it used to spawn sticking out past the edge. */
+    var w = el.offsetWidth || 62;
+    var swayAmp = 5 + Math.random() * 9;
+    var minX = swayAmp + 2;
+    var maxX = Math.max(minX, fw - w - swayAmp - 4);
+    var x;
+    if (preset && preset.x != null) {
+      x = preset.x;
+    } else {
+      /* pick an x that doesn't stack this item on top of a young one */
+      x = minX + Math.random() * (maxX - minX);
+      for (var tries = 0; tries < 6; tries++) {
+        var clash = false;
+        for (var j = 0; j < items.length; j++) {
+          var o = items[j];
+          if (!o.dead && o.y < 130 && Math.abs((o.x + o.w / 2) - (x + w / 2)) < (o.w + w) / 2 + 12) { clash = true; break; }
+        }
+        if (!clash) break;
+        x = minX + Math.random() * (maxX - minX);
+      }
+    }
+    x = Math.max(minX, Math.min(x, maxX)); // sway can never push it off-screen
+    var speedBase = field.clientHeight * (0.24 + prog * 0.24);
     var it = {
       el: el, fake: isFake, gold: isGold, w: w,
       x: x, y: preset && preset.y != null ? preset.y : -70,
-      vy: preset && preset.vy ? preset.vy : speedBase * (0.85 + Math.random() * 0.4),
-      sway: Math.random() * Math.PI * 2, swayAmp: 5 + Math.random() * 9,
+      sx: x,
+      vy: preset && preset.vy ? preset.vy : speedBase * (0.85 + Math.random() * 0.3),
+      sway: Math.random() * Math.PI * 2, swayAmp: swayAmp,
       dead: false
     };
     el.style.transform = 'translate(' + x + 'px,' + it.y + 'px)';
-    field.appendChild(el);
     items.push(it);
     return it;
   }
@@ -335,40 +429,72 @@
     if (it.el.parentNode) it.el.remove();
   }
 
+  /* Mark the item dead NOW and let its element finish the pop animation on a
+     timer. (Previously dead was only set by the removal timeout, so a second
+     tap inside the 200–280ms window scored/penalized the same item twice.) */
+  function retire(it, ms) {
+    it.dead = true;
+    dyingEls.push(it.el);
+    setTimeout(function () {
+      var i = dyingEls.indexOf(it.el);
+      if (i >= 0) dyingEls.splice(i, 1);
+      if (it.el.parentNode) it.el.remove();
+    }, ms);
+  }
+
   function captureItem(it) {
     if (!state || !state.running || it.dead) return;
+    var px = (it.sx != null ? it.sx : it.x); // rendered (swayed) position, not layout x
     if (it.fake) {
+      retire(it, 280);
       it.el.classList.add('busted');
       state.lives--; state.combo = 0; state.fakesHit++;
-      popup(it.x, Math.max(0, it.y), 'FAKE! −1 ❤️', 'bad');
+      popup(px, Math.max(0, it.y), 'FAKE! −1 ❤️', 'bad');
       sfx('fake');
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
       app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
-      setTimeout(function () { removeItem(it); }, 280);
       if (state.lives <= 0) { updateHUD(); endGame(false); return; }
     } else {
+      retire(it, 200);
       it.el.classList.add('captured');
       state.combo++;
       state.bestCombo = Math.max(state.bestCombo, state.combo);
       state.captured++;
       var pts = (it.gold ? 50 : 10) * mult();
       state.score += pts;
-      popup(it.x + 6, Math.max(0, it.y), '+' + pts, it.gold ? 'gold' : '');
+      popup(px + 6, Math.max(0, it.y), '+' + pts, it.gold ? 'gold' : '');
       sfx(it.gold ? 'gold' : 'cap');
       comboEl.classList.remove('pop'); void comboEl.offsetWidth; comboEl.classList.add('pop');
-      setTimeout(function () { removeItem(it); }, 200);
     }
     updateHUD();
   }
 
-  field.addEventListener('pointerdown', function (e) {
+  /* Hit testing is coordinate-based and listens on the WHOLE app, not just
+     #field. The old handler lived on #field and trusted e.target, so any tap
+     that landed a few px low — on the footer strip, exactly where a falling
+     icon sits at the bottom of its run — was swallowed by #foot and never
+     reached the game. Now any tap within an item's rendered rect (+12px of
+     fat-finger grace) counts, wherever in the app it lands. Items that have
+     fallen fully out of the field are excluded, so invisible items can never
+     be hit (or penalize) from the footer strip. */
+  app.addEventListener('pointerdown', function (e) {
     if (!state || !state.running) return;
-    var t = e.target.closest ? e.target.closest('.item') : null;
-    if (!t) return;
-    for (var i = 0; i < items.length; i++) {
-      if (items[i].el === t && !items[i].dead) { captureItem(items[i]); break; }
+    if (paused) { paused = false; lastTs = 0; rafId = requestAnimationFrame(loop); }
+    if (e.target.closest && e.target.closest('button, a')) return;
+    var fr = field.getBoundingClientRect();
+    var px = e.clientX, py = e.clientY, GRACE = 12;
+    for (var i = items.length - 1; i >= 0; i--) { // last spawned = topmost
+      var it = items[i];
+      if (it.dead) continue;
+      var r = it.el.getBoundingClientRect();
+      if (r.top >= fr.bottom) continue; // fully below the field: invisible, not tappable
+      if (px >= r.left - GRACE && px <= r.right + GRACE &&
+          py >= r.top - GRACE && py <= r.bottom + GRACE) {
+        captureItem(it);
+        e.preventDefault(); // also stops the compat mouse/click double-fire
+        break;
+      }
     }
-    e.preventDefault();
   });
 
   function loop(ts) {
@@ -381,20 +507,23 @@
     if (state.timeLeft <= 0) { state.timeLeft = 0; updateHUD(); endGame(true); return; }
 
     spawnTimer -= dt * 1000;
-    var interval = 950 - (1 - state.timeLeft / GAME_LEN) * 540; // 950ms -> ~410ms
+    var interval = 950 - (1 - state.timeLeft / GAME_LEN) * 490; // 950ms -> ~460ms
     if (spawnTimer <= 0) { spawn(); spawnTimer = interval * (0.75 + Math.random() * 0.5); }
 
     var fh = field.clientHeight;
+    var fwNow = field.clientWidth;
     for (var i = items.length - 1; i >= 0; i--) {
       var it = items[i];
       if (it.dead) { items.splice(i, 1); continue; }
+      if (it.x > fwNow - it.w) it.x = Math.max(0, fwNow - it.w); // rotation/resize: never stranded off-edge
       it.y += it.vy * dt;
       it.sway += dt * 2.2;
       var sx = it.x + Math.sin(it.sway) * it.swayAmp;
+      it.sx = sx;
       it.el.style.transform = 'translate(' + sx + 'px,' + it.y + 'px)';
       if (it.y > fh + 10) {
         if (!it.fake) {
-          if (state.combo > 0) popup(Math.min(it.x, field.clientWidth - 90), fh - 44, 'proof missed!', 'bad');
+          if (state.combo > 0) popup(Math.min(sx, field.clientWidth - 90), fh - 44, 'proof missed!', 'bad');
           if (state.combo >= 4) sfx('miss');
           state.combo = 0; updateHUD();
         }
@@ -405,13 +534,22 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  function startGame() {
+  function clearField() {
     items.forEach(removeItem); items = [];
+    dyingEls.forEach(function (el) { if (el.parentNode) el.remove(); });
+    dyingEls = [];
+  }
+
+  function startGame() {
+    clearField();
+    paused = false;
+    hudCache = {};
     state = { score: 0, combo: 0, bestCombo: 0, lives: 3, timeLeft: GAME_LEN,
               captured: 0, fakesHit: 0, running: true };
     spawnTimer = 250; lastTs = 0;
     startScreen.classList.add('hidden');
     overScreen.classList.add('hidden');
+    app.classList.add('playing');
     updateHUD();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
@@ -420,8 +558,10 @@
   function endGame(timeUp) {
     if (!state) return;
     state.running = false;
+    paused = false;
+    app.classList.remove('playing');
     if (rafId) cancelAnimationFrame(rafId);
-    items.forEach(removeItem); items = [];
+    clearField();
     var isBest = state.score > best;
     if (isBest) {
       best = state.score;
