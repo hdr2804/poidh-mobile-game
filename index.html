@@ -66,6 +66,8 @@
   #combo.hot { opacity: 1; }
   #combo.pop { transform: scale(1.18); }
   #lives { font-size: 19px; letter-spacing: 2px; text-align: right; }
+  #lives.healpop { animation: healPulse .45s ease-out; }
+  @keyframes healPulse { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
   #best { font-size: 11px; color: #9aa3c7; text-align: right; margin-top: 4px; font-weight: 600; }
   #muteBtn {
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
@@ -134,6 +136,19 @@
     box-shadow: 0 8px 22px rgba(0,0,0,.45);
   }
   .fake .bub { font-size: 19px; }
+  /* Rare heart power-up: soft pink glow + a gentle pulse on .in (the loop
+     owns .item's transform; the capture animation overrides this pulse the
+     same way it does for proofs). */
+  .heart { width: 60px; height: 60px; }
+  .heart .in {
+    width: 100%; border-radius: 50%;
+    background: radial-gradient(circle at 50% 38%, rgba(255,130,170,.55), rgba(255,60,110,.16));
+    border: 2px solid rgba(255,110,150,.85);
+    box-shadow: 0 0 26px rgba(255,80,130,.8), 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+    font-size: 31px;
+    animation: heartPulse 1s ease-in-out infinite;
+  }
+  @keyframes heartPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
   .item.captured .in { animation: capAnim .22s ease-out forwards; }
   @keyframes capAnim { to { transform: scale(1.45) rotate(6deg); opacity: 0; } }
   .item.busted .in { animation: bustAnim .3s ease-out forwards; }
@@ -239,7 +254,8 @@
       <div class="howto">
         👆 <b>Tap the proof</b> — photos, receipts, pins &amp; clips are worth points. Chain captures to raise your <b>combo multiplier</b>.<br><br>
         💬 <b>Never tap “trust me bro”</b> — fake claims cost you a ❤️.<br><br>
-        💔 <b>Dropped proof costs a heart too</b> — and resets your combo. There's no clock: the run ends only when all 3 hearts are gone. It only gets faster.
+        💔 <b>Dropped proof costs a heart too</b> — and resets your combo. There's no clock: the run ends only when all 3 hearts are gone. It only gets faster.<br><br>
+        ❤️ <b>Rare heart drop</b> — a glowing heart falls every now and then. Tap it to <b>win a heart back</b> (+50 pts if you're already full). Miss it and nothing happens — it's a gift, not a trap.
       </div>
       <button class="play-btn" id="startBtn">▶ START HUNTING</button>
     </div>
@@ -358,6 +374,7 @@
     if (name === 'gold')  { tone(784, .08, 'square', .05); tone(1046, .08, 'square', .05, .07); tone(1318, .12, 'square', .05, .14); }
     if (name === 'fake')  { tone(150, .22, 'sawtooth', .08); tone(110, .25, 'sawtooth', .07, .05); }
     if (name === 'miss')  { tone(300, .1, 'triangle', .05); tone(220, .12, 'triangle', .05, .07); }
+    if (name === 'heal')  { tone(523, .09, 'triangle', .06); tone(659, .09, 'triangle', .06, .08); tone(784, .14, 'triangle', .06, .16); }
     if (name === 'over')  { tone(523, .12, 'square', .05); tone(392, .12, 'square', .05, .12); tone(262, .2, 'square', .05, .24); }
     if (name === 'win')   { tone(523, .1, 'square', .05); tone(659, .1, 'square', .05, .1); tone(784, .1, 'square', .05, .2); tone(1046, .22, 'square', .06, .3); }
   }
@@ -403,10 +420,20 @@
     var r = Math.random();
     var prog = Math.min(1, state.elapsed / RAMP_LEN); // 0 at start -> full difficulty at RAMP_LEN
     var fakeChance = 0.14 + prog * 0.12;
-    var isFake = preset ? !!preset.fake : (r < fakeChance);
-    var isGold = !isFake && (preset ? !!preset.gold : (r > 0.965));
+    /* Heart power-up: ~4% of spawns, and never a second one while a heart is
+       still on screen (falling or mid-capture doesn't count — dead is dead). */
+    var heartOnScreen = false;
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].heart && !items[k].dead) { heartOnScreen = true; break; }
+    }
+    var isHeart = preset ? !!preset.heart : (!heartOnScreen && Math.random() < 0.04);
+    var isFake = !isHeart && (preset ? !!preset.fake : (r < fakeChance));
+    var isGold = !isFake && !isHeart && (preset ? !!preset.gold : (r > 0.965));
     var el = document.createElement('div');
-    if (isFake) {
+    if (isHeart) {
+      el.className = 'item heart';
+      el.innerHTML = '<span class="in">❤️</span>';
+    } else if (isFake) {
       el.className = 'item fake';
       el.innerHTML = '<span class="in"><span class="bub">💬</span> trust me bro</span>';
     } else {
@@ -439,10 +466,13 @@
     x = Math.max(minX, Math.min(x, maxX)); // sway can never push it off-screen
     var speedBase = field.clientHeight * (0.24 + prog * 0.24);
     var it = {
-      el: el, fake: isFake, gold: isGold, w: w,
+      el: el, fake: isFake, gold: isGold, heart: isHeart, w: w,
       x: x, y: preset && preset.y != null ? preset.y : -70,
       sx: x,
-      vy: preset && preset.vy ? preset.vy : speedBase * (0.85 + Math.random() * 0.3),
+      /* hearts drift down a little slower than proof so they're catchable */
+      vy: preset && preset.vy ? preset.vy
+        : (isHeart ? speedBase * (0.62 + Math.random() * 0.16)
+                   : speedBase * (0.85 + Math.random() * 0.3)),
       sway: Math.random() * Math.PI * 2, swayAmp: swayAmp,
       dead: false
     };
@@ -472,6 +502,27 @@
   function captureItem(it) {
     if (!state || !state.running || it.dead) return;
     var px = (it.sx != null ? it.sx : it.x); // rendered (swayed) position, not layout x
+    if (it.heart) {
+      /* Combo-neutral on purpose: no combo gain, no combo reset, and it is
+         not a proof, so state.captured is untouched. Capped at 3 hearts;
+         at full hearts it pays out points instead. It can only add lives,
+         and captureItem no-ops once the run is over, so a heart falling as
+         the last heart drains can never resurrect a finished run. */
+      retire(it, 200);
+      it.el.classList.add('captured');
+      if (state.lives < 3) {
+        state.lives++;
+        popup(px + 6, Math.max(0, it.y), '+1 ❤️', '');
+        sfx('heal');
+        livesEl.classList.remove('healpop'); void livesEl.offsetWidth; livesEl.classList.add('healpop');
+      } else {
+        state.score += 50;
+        popup(px + 6, Math.max(0, it.y), '+50', 'gold');
+        sfx('gold');
+      }
+      updateHUD();
+      return;
+    }
     if (it.fake) {
       retire(it, 280);
       it.el.classList.add('busted');
@@ -548,7 +599,7 @@
       it.el.style.transform = 'translate(' + sx + 'px,' + it.y + 'px)';
       if (it.y > fh + 10) {
         removeItem(it); items.splice(i, 1);
-        if (!it.fake) {
+        if (!it.fake && !it.heart) {
           /* A dropped proof (golden included) now costs a heart, not just the
              combo — in endless mode this is what ends runs. */
           state.lives--; state.combo = 0;
@@ -637,6 +688,18 @@
     spawn({ fake: true, x: fw * 0.52, y: 330 });
     spawn({ gold: true, x: fw * 0.16, y: 400 });
     spawn({ x: fw * 0.66, y: 470 });
+    spawn({ heart: true, x: fw * 0.78, y: 210 });
+  }
+
+  /* Test hook (?debug=1): lets the headless playtests force-spawn items and
+     read state deterministically. Inert in normal play. */
+  if (/[?&]debug=1/.test(location.search)) {
+    window.__pg = {
+      spawn: spawn,
+      capture: captureItem,
+      state: function () { return state; },
+      items: function () { return items; }
+    };
   }
 })();
 </script>

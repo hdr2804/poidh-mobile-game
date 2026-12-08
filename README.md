@@ -19,6 +19,9 @@ hits the ground. Just watch out for the fakes: anything that smells like
 - 💬 **Never tap "trust me bro"** — fake claims cost **1 of your 3 hearts**.
 - 💔 **Dropped proof costs a heart too** — proof (golden included) that hits
   the ground drains a heart and resets your combo.
+- ❤️ **Rare heart drops heal you** — a glowing heart falls now and then
+  (~4% of spawns); tap it to win a heart back, or **+50 points** if your
+  hearts are already full. Missing it costs nothing.
 - ♾️ **No clock, no score cap** — the run ends only when all 3 hearts are
   gone. Speed ramps up the whole run — spawns get faster, fakes get sneakier.
 - ⏸️ **Pause anytime** with the HUD button (or by switching tabs) and resume
