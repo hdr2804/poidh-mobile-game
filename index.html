@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PICS OR IT DIDN'T HAPPEN — a poidh proof-catching game</title>
-<meta name="description" content="A 60-second poidh tap game. Catch the photo proof, dodge the 'trust me bro' fakes. Built for poidh bounty #1584.">
+<meta name="description" content="An endless poidh tap game. Catch the photo proof, dodge the 'trust me bro' fakes — the run ends only when your hearts do. Built for poidh bounty #1584.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="PICS OR IT DIDN'T HAPPEN 📸 — a poidh game">
-<meta property="og:description" content="Catch the proof. Dodge the fakes. 60 seconds. A mobile tap game built for poidh bounty #1584.">
+<meta property="og:description" content="Catch the proof. Dodge the fakes. Endless — until your hearts run out. A mobile tap game built for poidh bounty #1584.">
 <meta property="og:url" content="https://hdr2804.github.io/poidh-mobile-game/">
 <meta property="og:image" content="https://hdr2804.github.io/poidh-mobile-game/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="PICS OR IT DIDN'T HAPPEN 📸 — a poidh game">
-<meta name="twitter:description" content="Catch the proof. Dodge the fakes. 60 seconds. Built for poidh bounty #1584.">
+<meta name="twitter:description" content="Catch the proof. Dodge the fakes. Endless — until your hearts run out. Built for poidh bounty #1584.">
 <meta name="twitter:image" content="https://hdr2804.github.io/poidh-mobile-game/og.png">
 <meta name="theme-color" content="#0b1026">
 <style>
@@ -71,9 +71,13 @@
     background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
     color:#fff; border-radius: 10px; font-size: 15px; padding: 4px 8px; cursor: pointer;
   }
-  #timewrap { height: 6px; background: rgba(255,255,255,.10); margin: 2px 14px 0; border-radius: 99px; overflow: hidden; }
-  #timebar { height: 100%; width: 100%; background: linear-gradient(90deg,#37e08b,#ffd84d); border-radius: 99px; }
-  #timebar.low { background: linear-gradient(90deg,#ff5d5d,#ff9f43); }
+  #time { font-size: 11px; color: #9aa3c7; margin-top: 4px; font-weight: 600; }
+  #pauseBtn {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+    color:#fff; border-radius: 10px; font-size: 15px; padding: 4px 8px; cursor: pointer;
+    display: none;
+  }
+  #app.playing #pauseBtn { display: block; }
   /* ---------- Field ---------- */
   #field {
     position: relative; flex: 1; overflow: hidden; margin-top: 6px;
@@ -214,15 +218,16 @@
     <div class="hud-box">
       <div class="hud-label">SCORE</div>
       <div id="score">0</div>
+      <div id="time">⏱ 0:00</div>
     </div>
     <div id="combo">COMBO ×1</div>
     <div class="hud-box">
       <div id="lives">❤️❤️❤️</div>
       <div id="best">BEST 0</div>
     </div>
+    <button id="pauseBtn" aria-label="pause game">⏸</button>
     <button id="muteBtn" aria-label="toggle sound">🔊</button>
   </div>
-  <div id="timewrap"><div id="timebar"></div></div>
 
   <div id="field">
     <div id="flash"></div>
@@ -234,19 +239,26 @@
       <div class="howto">
         👆 <b>Tap the proof</b> — photos, receipts, pins &amp; clips are worth points. Chain captures to raise your <b>combo multiplier</b>.<br><br>
         💬 <b>Never tap “trust me bro”</b> — fake claims cost you a ❤️.<br><br>
-        ⏱️ <b>60 seconds.</b> Don't let real proof hit the ground, or your combo resets.
+        💔 <b>Dropped proof costs a heart too</b> — and resets your combo. There's no clock: the run ends only when all 3 hearts are gone. It only gets faster.
       </div>
       <button class="play-btn" id="startBtn">▶ START HUNTING</button>
     </div>
 
     <div class="overlay hidden" id="overScreen">
-      <div class="big-emoji" id="overEmoji">🏆</div>
-      <h1 class="title" id="overTitle">PROOF DELIVERED</h1>
+      <div class="big-emoji" id="overEmoji">💔</div>
+      <h1 class="title" id="overTitle">OUT OF HEARTS</h1>
       <div id="finalScore">0</div>
       <div class="newbest hidden" id="newBest">★ NEW BEST ★</div>
       <div class="stats" id="overStats"></div>
       <div class="tagline" style="margin-top:10px;">words are cheap. pics are proof. 📸</div>
       <button class="play-btn" id="againBtn">↻ PLAY AGAIN</button>
+    </div>
+
+    <div class="overlay hidden" id="pauseScreen">
+      <div class="big-emoji">⏸️</div>
+      <h1 class="title">PAUSED</h1>
+      <div class="tagline">the proof isn't going anywhere.</div>
+      <button class="play-btn" id="resumeBtn">▶ RESUME</button>
     </div>
   </div>
 
@@ -265,14 +277,15 @@
   var comboEl = document.getElementById('combo');
   var livesEl = document.getElementById('lives');
   var bestEl = document.getElementById('best');
-  var timebar = document.getElementById('timebar');
+  var timeEl = document.getElementById('time');
   var flash = document.getElementById('flash');
   var startScreen = document.getElementById('startScreen');
   var overScreen = document.getElementById('overScreen');
+  var pauseScreen = document.getElementById('pauseScreen');
   var app = document.getElementById('app');
 
   var PROOFS = ['📸','🖼️','📍','🧾','🎥','📷','🔎','🗺️'];
-  var GAME_LEN = 60;
+  var RAMP_LEN = 90; // seconds of survival to reach full difficulty
 
   var best = 0;
   try {
@@ -286,7 +299,7 @@
   var dyingEls = [];   // captured/busted elements animating out; removed on a timer
   var rafId = null, lastTs = 0, spawnTimer = 0;
   var muted = false;
-  var paused = false;  // tab hidden mid-run: rAF halted explicitly, resumed on return
+  var paused = false;  // pause button or tab hidden mid-run: rAF halted, overlay shown
 
   /* Size the app to the *visible* viewport. 100dvh can exceed the visible
      area in in-app browsers (Warpcast/Chrome custom tabs), which pushed the
@@ -300,15 +313,26 @@
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitApp);
   fitApp();
 
+  /* One paused state, three doors: the ⏸ button pauses, the RESUME button
+     (or ⏸ again) resumes, and a hidden tab routes into the same pause. While
+     paused the rAF loop is fully stopped, so nothing moves and no elapsed
+     time accrues; lastTs is reset on resume so the gap can't land as one
+     giant dt. */
+  function pauseGame() {
+    if (!state || !state.running || paused) return;
+    paused = true;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    pauseScreen.classList.remove('hidden');
+  }
+  function resumeGame() {
+    if (!state || !state.running || !paused) return;
+    paused = false;
+    pauseScreen.classList.add('hidden');
+    lastTs = 0;
+    rafId = requestAnimationFrame(loop);
+  }
   document.addEventListener('visibilitychange', function () {
-    if (!state || !state.running) return;
-    if (document.hidden) {
-      paused = true;
-      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    } else if (paused) {
-      paused = false; lastTs = 0;
-      rafId = requestAnimationFrame(loop);
-    }
+    if (document.hidden) pauseGame();
   });
 
   /* ---------- tiny WebAudio bleeps ---------- */
@@ -347,6 +371,11 @@
 
   function mult() { return Math.min(5, 1 + Math.floor(state.combo / 8)); }
 
+  function fmtTime(s) {
+    s = Math.max(0, Math.floor(s));
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+
   var hudCache = {};
   function setText(el, key, val) {
     if (hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; }
@@ -357,9 +386,7 @@
     setText(comboEl, 'combo', state.combo >= 2 ? ('COMBO ' + state.combo + ' · ×' + m) : 'COMBO ×1');
     comboEl.classList.toggle('hot', state.combo >= 2);
     setText(livesEl, 'lives', state.lives > 0 ? '❤️'.repeat(state.lives) : '💔');
-    var pct = Math.round(Math.max(0, state.timeLeft / GAME_LEN * 100) * 10) / 10;
-    if (hudCache.pct !== pct) { hudCache.pct = pct; timebar.style.width = pct + '%'; }
-    timebar.classList.toggle('low', state.timeLeft <= 10);
+    setText(timeEl, 'time', '⏱ ' + fmtTime(state.elapsed));
   }
 
   function popup(x, y, text, cls) {
@@ -374,7 +401,7 @@
   function spawn(preset) {
     var fw = field.clientWidth;
     var r = Math.random();
-    var prog = 1 - state.timeLeft / GAME_LEN; // 0 at start -> 1 at the buzzer
+    var prog = Math.min(1, state.elapsed / RAMP_LEN); // 0 at start -> full difficulty at RAMP_LEN
     var fakeChance = 0.14 + prog * 0.12;
     var isFake = preset ? !!preset.fake : (r < fakeChance);
     var isGold = !isFake && (preset ? !!preset.gold : (r > 0.965));
@@ -453,7 +480,7 @@
       sfx('fake');
       flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
       app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
-      if (state.lives <= 0) { updateHUD(); endGame(false); return; }
+      if (state.lives <= 0) { updateHUD(); endGame(); return; }
     } else {
       retire(it, 200);
       it.el.classList.add('captured');
@@ -478,8 +505,7 @@
      fallen fully out of the field are excluded, so invisible items can never
      be hit (or penalize) from the footer strip. */
   app.addEventListener('pointerdown', function (e) {
-    if (!state || !state.running) return;
-    if (paused) { paused = false; lastTs = 0; rafId = requestAnimationFrame(loop); }
+    if (!state || !state.running || paused) return;
     if (e.target.closest && e.target.closest('button, a')) return;
     var fr = field.getBoundingClientRect();
     var px = e.clientX, py = e.clientY, GRACE = 12;
@@ -503,11 +529,10 @@
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    state.timeLeft -= dt;
-    if (state.timeLeft <= 0) { state.timeLeft = 0; updateHUD(); endGame(true); return; }
+    state.elapsed += dt; // endless: the run ends only when the hearts do
 
     spawnTimer -= dt * 1000;
-    var interval = 950 - (1 - state.timeLeft / GAME_LEN) * 490; // 950ms -> ~460ms
+    var interval = 950 - Math.min(1, state.elapsed / RAMP_LEN) * 490; // 950ms -> ~460ms
     if (spawnTimer <= 0) { spawn(); spawnTimer = interval * (0.75 + Math.random() * 0.5); }
 
     var fh = field.clientHeight;
@@ -522,12 +547,17 @@
       it.sx = sx;
       it.el.style.transform = 'translate(' + sx + 'px,' + it.y + 'px)';
       if (it.y > fh + 10) {
-        if (!it.fake) {
-          if (state.combo > 0) popup(Math.min(sx, field.clientWidth - 90), fh - 44, 'proof missed!', 'bad');
-          if (state.combo >= 4) sfx('miss');
-          state.combo = 0; updateHUD();
-        }
         removeItem(it); items.splice(i, 1);
+        if (!it.fake) {
+          /* A dropped proof (golden included) now costs a heart, not just the
+             combo — in endless mode this is what ends runs. */
+          state.lives--; state.combo = 0;
+          popup(Math.min(sx, field.clientWidth - 90), fh - 44, 'MISSED! −1 ❤️', 'bad');
+          sfx('miss');
+          flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+          updateHUD();
+          if (state.lives <= 0) { endGame(); return; }
+        }
       }
     }
     updateHUD();
@@ -543,8 +573,9 @@
   function startGame() {
     clearField();
     paused = false;
+    pauseScreen.classList.add('hidden');
     hudCache = {};
-    state = { score: 0, combo: 0, bestCombo: 0, lives: 3, timeLeft: GAME_LEN,
+    state = { score: 0, combo: 0, bestCombo: 0, lives: 3, elapsed: 0,
               captured: 0, fakesHit: 0, running: true };
     spawnTimer = 250; lastTs = 0;
     startScreen.classList.add('hidden');
@@ -555,10 +586,11 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  function endGame(timeUp) {
+  function endGame() {
     if (!state) return;
     state.running = false;
     paused = false;
+    pauseScreen.classList.add('hidden');
     app.classList.remove('playing');
     if (rafId) cancelAnimationFrame(rafId);
     clearField();
@@ -568,19 +600,27 @@
       try { localStorage.setItem('poidhGameBest', String(best)); } catch (e) {}
     }
     bestEl.textContent = 'BEST ' + best;
-    document.getElementById('overEmoji').textContent = timeUp ? '🏆' : '💔';
-    document.getElementById('overTitle').textContent = timeUp ? 'PROOF DELIVERED' : 'BUSTED BY A FAKE';
+    document.getElementById('overEmoji').textContent = '💔';
+    document.getElementById('overTitle').textContent = 'OUT OF HEARTS';
     document.getElementById('finalScore').textContent = state.score;
     document.getElementById('newBest').classList.toggle('hidden', !isBest);
     document.getElementById('overStats').innerHTML =
       '📸 <b>' + state.captured + '</b> proofs captured · 🔥 best combo <b>' + state.bestCombo + '</b><br>' +
-      '💬 fakes tapped: <b>' + state.fakesHit + '</b> · best score: <b>' + best + '</b>';
+      '💬 fakes tapped: <b>' + state.fakesHit + '</b> · ⏱ survived <b>' + fmtTime(state.elapsed) + '</b> · best score: <b>' + best + '</b>';
     overScreen.classList.remove('hidden');
-    sfx(timeUp ? 'win' : 'over');
+    sfx('over');
   }
 
   document.getElementById('startBtn').addEventListener('click', function () { ac(); startGame(); });
   document.getElementById('againBtn').addEventListener('click', function () { ac(); startGame(); });
+  document.getElementById('pauseBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (paused) resumeGame(); else pauseGame();
+  });
+  document.getElementById('resumeBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    ac(); resumeGame();
+  });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   /* Screenshot/demo mode: ?shot=1 starts a staged mid-game scene using the real game logic */

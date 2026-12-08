@@ -1,6 +1,6 @@
 # 📸 PICS OR IT DIDN'T HAPPEN — a poidh mobile game
 
-A 60-second, touch-first browser game built for
+An endless, touch-first browser game built for
 [poidh bounty #1584 — "Make the best poidh mobile game 🕹️"](https://poidh.xyz/base/bounty/1584).
 
 **▶ Play it live: https://hdr2804.github.io/poidh-mobile-game/**
@@ -17,9 +17,12 @@ hits the ground. Just watch out for the fakes: anything that smells like
 - 🔥 **Chain captures** to build your combo — every 8 combo raises your
   multiplier, up to **×5**.
 - 💬 **Never tap "trust me bro"** — fake claims cost **1 of your 3 hearts**.
-  Lose all 3 and the run ends.
-- ⏱️ **60 seconds** on the clock. Proof that hits the ground resets your combo.
-- Speed ramps up the whole run — spawns get faster, fakes get sneakier.
+- 💔 **Dropped proof costs a heart too** — proof (golden included) that hits
+  the ground drains a heart and resets your combo.
+- ♾️ **No clock, no score cap** — the run ends only when all 3 hearts are
+  gone. Speed ramps up the whole run — spawns get faster, fakes get sneakier.
+- ⏸️ **Pause anytime** with the HUD button (or by switching tabs) and resume
+  right where you left off.
 
 Works on any phone browser (portrait, one thumb) and on desktop. No installs,
 no accounts, no downloads.
@@ -29,8 +32,8 @@ no accounts, no downloads.
 - A single self-contained `index.html` — vanilla HTML/CSS/JS, zero
   dependencies, zero external assets (emoji + CSS art only).
 - `requestAnimationFrame` game loop with delta-time physics, combo/multiplier
-  scoring, lives, a 60-second timer, and tiny WebAudio sound effects
-  (mutable, no audio files).
+  scoring, lives, an endless survival loop with a rising difficulty ramp,
+  pause/resume, and tiny WebAudio sound effects (mutable, no audio files).
 - High score kept in `localStorage`. OG/Twitter cards wired to `og.png`.
 
 ## License
