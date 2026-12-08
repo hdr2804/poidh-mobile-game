@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PICS OR IT DIDN'T HAPPEN — a poidh proof-catching game</title>
+<meta name="description" content="A 60-second poidh tap game. Catch the photo proof, dodge the 'trust me bro' fakes. Built for poidh bounty #1584.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PICS OR IT DIDN'T HAPPEN 📸 — a poidh game">
+<meta property="og:description" content="Catch the proof. Dodge the fakes. 60 seconds. A mobile tap game built for poidh bounty #1584.">
+<meta property="og:url" content="https://hdr2804.github.io/poidh-mobile-game/">
+<meta property="og:image" content="https://hdr2804.github.io/poidh-mobile-game/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PICS OR IT DIDN'T HAPPEN 📸 — a poidh game">
+<meta name="twitter:description" content="Catch the proof. Dodge the fakes. 60 seconds. Built for poidh bounty #1584.">
+<meta name="twitter:image" content="https://hdr2804.github.io/poidh-mobile-game/og.png">
+<meta name="theme-color" content="#0b1026">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #070a1c;
+    color: #fff;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #app {
+    position: relative;
+    max-width: 480px;
+    height: 100dvh;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background:
+      radial-gradient(120% 60% at 50% 0%, #2a1a5e 0%, transparent 60%),
+      radial-gradient(100% 50% at 50% 110%, #123a5e 0%, transparent 55%),
+      linear-gradient(180deg, #0b1026 0%, #141038 55%, #0b1026 100%);
+    box-shadow: 0 0 60px rgba(0,0,0,.6);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* ---------- HUD ---------- */
+  #hud {
+    padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 5;
+  }
+  .hud-box { line-height: 1; }
+  .hud-label { font-size: 10px; letter-spacing: .18em; color: #9aa3c7; font-weight: 700; }
+  #score { font-size: 34px; font-weight: 900; letter-spacing: .01em; margin-top: 2px; }
+  #combo {
+    font-size: 13px; font-weight: 800; color: #ffd84d;
+    background: rgba(255,216,77,.12); border: 1px solid rgba(255,216,77,.45);
+    padding: 5px 9px; border-radius: 999px; min-width: 74px; text-align: center;
+    opacity: .35; transition: opacity .15s, transform .15s;
+  }
+  #combo.hot { opacity: 1; }
+  #combo.pop { transform: scale(1.18); }
+  #lives { font-size: 19px; letter-spacing: 2px; text-align: right; }
+  #best { font-size: 11px; color: #9aa3c7; text-align: right; margin-top: 4px; font-weight: 600; }
+  #muteBtn {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+    color:#fff; border-radius: 10px; font-size: 15px; padding: 4px 8px; cursor: pointer;
+  }
+  #timewrap { height: 6px; background: rgba(255,255,255,.10); margin: 2px 14px 0; border-radius: 99px; overflow: hidden; }
+  #timebar { height: 100%; width: 100%; background: linear-gradient(90deg,#37e08b,#ffd84d); border-radius: 99px; transition: width .2s linear; }
+  #timebar.low { background: linear-gradient(90deg,#ff5d5d,#ff9f43); }
+  /* ---------- Field ---------- */
+  #field {
+    position: relative; flex: 1; overflow: hidden; margin-top: 6px;
+    background-image: radial-gradient(rgba(255,255,255,.055) 1.5px, transparent 1.6px);
+    background-size: 26px 26px;
+  }
+  #flash {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 4;
+    background: radial-gradient(100% 100% at 50% 50%, transparent 40%, rgba(255,40,40,.45) 100%);
+  }
+  #flash.on { animation: flashAnim .35s ease-out; }
+  @keyframes flashAnim { 0% {opacity:1;} 100% {opacity:0;} }
+  .shake { animation: shakeAnim .3s; }
+  @keyframes shakeAnim {
+    0%,100% { transform: translateX(0); } 20% { transform: translateX(-9px); }
+    40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(5px); }
+  }
+  .item {
+    position: absolute; top: 0; left: 0;
+    display: flex; align-items: center; justify-content: center;
+    will-change: transform; cursor: pointer; z-index: 2;
+  }
+  .proof {
+    width: 62px; height: 62px; border-radius: 19px;
+    background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,.06));
+    border: 2px solid rgba(255,255,255,.35);
+    box-shadow: 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+    font-size: 33px;
+  }
+  .proof.golden {
+    border-color: #ffd84d;
+    background: linear-gradient(160deg, rgba(255,216,77,.45), rgba(255,159,67,.18));
+    box-shadow: 0 0 26px rgba(255,216,77,.65), 0 8px 22px rgba(0,0,0,.45);
+  }
+  .fake {
+    height: 46px; padding: 0 13px; border-radius: 999px; gap: 6px;
+    background: linear-gradient(160deg, #fff6ec, #ffe3c2);
+    border: 2px dashed #e0653a;
+    color: #7a2d12; font-weight: 800; font-size: 14px; white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(0,0,0,.45);
+  }
+  .fake .bub { font-size: 19px; }
+  .item.captured { animation: capAnim .22s ease-out forwards; }
+  @keyframes capAnim { to { transform: scale(1.45) rotate(6deg); opacity: 0; } }
+  .item.busted { animation: bustAnim .3s ease-out forwards; }
+  @keyframes bustAnim { to { transform: scale(.6) rotate(-10deg); opacity: 0; filter: grayscale(1); } }
+  .popup {
+    position: absolute; z-index: 6; pointer-events: none;
+    font-weight: 900; font-size: 19px; color: #37e08b;
+    text-shadow: 0 2px 8px rgba(0,0,0,.6);
+    animation: popAnim .65s ease-out forwards;
+  }
+  .popup.bad { color: #ff6b6b; font-size: 16px; }
+  .popup.gold { color: #ffd84d; font-size: 23px; }
+  @keyframes popAnim { 0% { transform: translateY(0) scale(.8); opacity: 0; } 15% { opacity: 1; transform: translateY(-6px) scale(1.1);} 100% { transform: translateY(-52px) scale(1); opacity: 0; } }
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 26px 24px;
+    background: rgba(7,10,28,.78); backdrop-filter: blur(3px);
+  }
+  .overlay.hidden { display: none; }
+  .big-emoji { font-size: 64px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.5)); }
+  h1.title { font-size: 31px; font-weight: 900; line-height: 1.12; margin: 12px 0 4px; letter-spacing: .01em; }
+  h1.title .accent { color: #ffd84d; }
+  .tagline { color: #c6cbe8; font-size: 15px; font-weight: 600; }
+  .howto {
+    margin: 20px 0 6px; text-align: left; font-size: 14.5px; line-height: 1.5; color: #e7eaf7;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px; padding: 14px 16px; max-width: 340px;
+  }
+  .howto b { color: #ffd84d; }
+  .play-btn {
+    margin-top: 22px; border: none; cursor: pointer;
+    font-size: 19px; font-weight: 900; letter-spacing: .02em; color: #231303;
+    background: linear-gradient(180deg, #ffd84d, #ff9f43);
+    padding: 15px 42px; border-radius: 999px;
+    box-shadow: 0 10px 26px rgba(255,159,67,.45), inset 0 1px 0 rgba(255,255,255,.6);
+    transition: transform .08s;
+  }
+  .play-btn:active { transform: scale(.95); }
+  #finalScore { font-size: 58px; font-weight: 900; color: #ffd84d; line-height: 1; margin: 6px 0 2px; }
+  .stats { color: #c6cbe8; font-size: 14px; font-weight: 600; line-height: 1.6; }
+  .stats b { color: #fff; }
+  .newbest { color: #37e08b; font-weight: 900; font-size: 14px; letter-spacing: .08em; }
+  /* ---------- Footer ---------- */
+  #foot {
+    padding: 9px 14px calc(10px + env(safe-area-inset-bottom));
+    text-align: center; font-size: 12px; color: #9aa3c7; z-index: 5; line-height: 1.5;
+  }
+  #foot a { color: #ffd84d; font-weight: 700; text-decoration: none; }
+  #foot a:active { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">SCORE</div>
+      <div id="score">0</div>
+    </div>
+    <div id="combo">COMBO ×1</div>
+    <div class="hud-box">
+      <div id="lives">❤️❤️❤️</div>
+      <div id="best">BEST 0</div>
+    </div>
+    <button id="muteBtn" aria-label="toggle sound">🔊</button>
+  </div>
+  <div id="timewrap"><div id="timebar"></div></div>
+
+  <div id="field">
+    <div id="flash"></div>
+
+    <div class="overlay" id="startScreen">
+      <div class="big-emoji">📸</div>
+      <h1 class="title">PICS OR IT<br><span class="accent">DIDN'T HAPPEN</span></h1>
+      <div class="tagline">words are cheap. pics are proof.</div>
+      <div class="howto">
+        👆 <b>Tap the proof</b> — photos, receipts, pins &amp; clips are worth points. Chain captures to raise your <b>combo multiplier</b>.<br><br>
+        💬 <b>Never tap “trust me bro”</b> — fake claims cost you a ❤️.<br><br>
+        ⏱️ <b>60 seconds.</b> Don't let real proof hit the ground, or your combo resets.
+      </div>
+      <button class="play-btn" id="startBtn">▶ START HUNTING</button>
+    </div>
+
+    <div class="overlay hidden" id="overScreen">
+      <div class="big-emoji" id="overEmoji">🏆</div>
+      <h1 class="title" id="overTitle">PROOF DELIVERED</h1>
+      <div id="finalScore">0</div>
+      <div class="newbest hidden" id="newBest">★ NEW BEST ★</div>
+      <div class="stats" id="overStats"></div>
+      <div class="tagline" style="margin-top:10px;">words are cheap. pics are proof. 📸</div>
+      <button class="play-btn" id="againBtn">↻ PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="foot">
+    A poidh mini-game · built for
+    <a href="https://poidh.xyz/base/bounty/1584" target="_blank" rel="noopener">poidh bounty #1584</a>
+    · open source (MIT)
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var field = document.getElementById('field');
+  var scoreEl = document.getElementById('score');
+  var comboEl = document.getElementById('combo');
+  var livesEl = document.getElementById('lives');
+  var bestEl = document.getElementById('best');
+  var timebar = document.getElementById('timebar');
+  var flash = document.getElementById('flash');
+  var startScreen = document.getElementById('startScreen');
+  var overScreen = document.getElementById('overScreen');
+  var app = document.getElementById('app');
+
+  var PROOFS = ['📸','🖼️','📍','🧾','🎥','📷','🔎','🗺️'];
+  var GAME_LEN = 60;
+
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('poidhGameBest') || '0', 10) || 0; } catch (e) {}
+  bestEl.textContent = 'BEST ' + best;
+
+  var state = null;
+  var items = [];
+  var rafId = null, lastTs = 0, spawnTimer = 0;
+  var muted = false;
+
+  /* ---------- tiny WebAudio bleeps ---------- */
+  var actx = null;
+  function ac() {
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (actx && actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+  function tone(freq, dur, type, vol, when) {
+    if (muted) return;
+    var c = ac(); if (!c) return;
+    var t = c.currentTime + (when || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function sfx(name) {
+    if (name === 'cap')   { tone(660, .07, 'square', .05); tone(990, .09, 'square', .05, .05); }
+    if (name === 'gold')  { tone(784, .08, 'square', .05); tone(1046, .08, 'square', .05, .07); tone(1318, .12, 'square', .05, .14); }
+    if (name === 'fake')  { tone(150, .22, 'sawtooth', .08); tone(110, .25, 'sawtooth', .07, .05); }
+    if (name === 'miss')  { tone(300, .1, 'triangle', .05); tone(220, .12, 'triangle', .05, .07); }
+    if (name === 'over')  { tone(523, .12, 'square', .05); tone(392, .12, 'square', .05, .12); tone(262, .2, 'square', .05, .24); }
+    if (name === 'win')   { tone(523, .1, 'square', .05); tone(659, .1, 'square', .05, .1); tone(784, .1, 'square', .05, .2); tone(1046, .22, 'square', .06, .3); }
+  }
+
+  document.getElementById('muteBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    muted = !muted;
+    this.textContent = muted ? '🔇' : '🔊';
+    if (!muted) sfx('cap');
+  });
+
+  function mult() { return Math.min(5, 1 + Math.floor(state.combo / 8)); }
+
+  function updateHUD() {
+    scoreEl.textContent = state.score;
+    var m = mult();
+    comboEl.textContent = state.combo >= 2 ? ('COMBO ' + state.combo + ' · ×' + m) : 'COMBO ×1';
+    comboEl.classList.toggle('hot', state.combo >= 2);
+    livesEl.textContent = state.lives > 0 ? '❤️'.repeat(state.lives) : '💔';
+    var pct = Math.max(0, state.timeLeft / GAME_LEN * 100);
+    timebar.style.width = pct + '%';
+    timebar.classList.toggle('low', state.timeLeft <= 10);
+  }
+
+  function popup(x, y, text, cls) {
+    var p = document.createElement('div');
+    p.className = 'popup' + (cls ? ' ' + cls : '');
+    p.textContent = text;
+    p.style.left = x + 'px'; p.style.top = y + 'px';
+    field.appendChild(p);
+    setTimeout(function () { p.remove(); }, 680);
+  }
+
+  function spawn(preset) {
+    var fw = field.clientWidth;
+    var r = Math.random();
+    var fakeChance = 0.14 + (1 - state.timeLeft / GAME_LEN) * 0.12;
+    var isFake = preset ? !!preset.fake : (r < fakeChance);
+    var isGold = !isFake && (preset ? !!preset.gold : (r > 0.965));
+    var el = document.createElement('div');
+    var w;
+    if (isFake) {
+      el.className = 'item fake';
+      el.innerHTML = '<span class="bub">💬</span> trust me bro';
+      w = 132;
+    } else {
+      el.className = 'item proof' + (isGold ? ' golden' : '');
+      el.textContent = isGold ? '🌟' : PROOFS[Math.floor(Math.random() * PROOFS.length)];
+      w = 62;
+    }
+    var x = preset && preset.x != null ? preset.x : (8 + Math.random() * Math.max(10, fw - w - 16));
+    var speedBase = field.clientHeight * (0.24 + (1 - state.timeLeft / GAME_LEN) * 0.30);
+    var it = {
+      el: el, fake: isFake, gold: isGold, w: w,
+      x: x, y: preset && preset.y != null ? preset.y : -70,
+      vy: preset && preset.vy ? preset.vy : speedBase * (0.85 + Math.random() * 0.4),
+      sway: Math.random() * Math.PI * 2, swayAmp: 5 + Math.random() * 9,
+      dead: false
+    };
+    el.style.transform = 'translate(' + x + 'px,' + it.y + 'px)';
+    field.appendChild(el);
+    items.push(it);
+    return it;
+  }
+
+  function removeItem(it) {
+    it.dead = true;
+    if (it.el.parentNode) it.el.remove();
+  }
+
+  function captureItem(it) {
+    if (!state || !state.running || it.dead) return;
+    if (it.fake) {
+      it.el.classList.add('busted');
+      state.lives--; state.combo = 0; state.fakesHit++;
+      popup(it.x, Math.max(0, it.y), 'FAKE! −1 ❤️', 'bad');
+      sfx('fake');
+      flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
+      app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+      setTimeout(function () { removeItem(it); }, 280);
+      if (state.lives <= 0) { updateHUD(); endGame(false); return; }
+    } else {
+      it.el.classList.add('captured');
+      state.combo++;
+      state.bestCombo = Math.max(state.bestCombo, state.combo);
+      state.captured++;
+      var pts = (it.gold ? 50 : 10) * mult();
+      state.score += pts;
+      popup(it.x + 6, Math.max(0, it.y), '+' + pts, it.gold ? 'gold' : '');
+      sfx(it.gold ? 'gold' : 'cap');
+      comboEl.classList.remove('pop'); void comboEl.offsetWidth; comboEl.classList.add('pop');
+      setTimeout(function () { removeItem(it); }, 200);
+    }
+    updateHUD();
+  }
+
+  field.addEventListener('pointerdown', function (e) {
+    if (!state || !state.running) return;
+    var t = e.target.closest ? e.target.closest('.item') : null;
+    if (!t) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].el === t && !items[i].dead) { captureItem(items[i]); break; }
+    }
+    e.preventDefault();
+  });
+
+  function loop(ts) {
+    if (!state || !state.running) return;
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) { state.timeLeft = 0; updateHUD(); endGame(true); return; }
+
+    spawnTimer -= dt * 1000;
+    var interval = 950 - (1 - state.timeLeft / GAME_LEN) * 540; // 950ms -> ~410ms
+    if (spawnTimer <= 0) { spawn(); spawnTimer = interval * (0.75 + Math.random() * 0.5); }
+
+    var fh = field.clientHeight;
+    for (var i = items.length - 1; i >= 0; i--) {
+      var it = items[i];
+      if (it.dead) { items.splice(i, 1); continue; }
+      it.y += it.vy * dt;
+      it.sway += dt * 2.2;
+      var sx = it.x + Math.sin(it.sway) * it.swayAmp;
+      it.el.style.transform = 'translate(' + sx + 'px,' + it.y + 'px)';
+      if (it.y > fh + 10) {
+        if (!it.fake) {
+          if (state.combo > 0) popup(Math.min(it.x, field.clientWidth - 90), fh - 44, 'proof missed!', 'bad');
+          if (state.combo >= 4) sfx('miss');
+          state.combo = 0; updateHUD();
+        }
+        removeItem(it); items.splice(i, 1);
+      }
+    }
+    updateHUD();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startGame() {
+    items.forEach(removeItem); items = [];
+    state = { score: 0, combo: 0, bestCombo: 0, lives: 3, timeLeft: GAME_LEN,
+              captured: 0, fakesHit: 0, running: true };
+    spawnTimer = 250; lastTs = 0;
+    startScreen.classList.add('hidden');
+    overScreen.classList.add('hidden');
+    updateHUD();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function endGame(timeUp) {
+    if (!state) return;
+    state.running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    items.forEach(removeItem); items = [];
+    var isBest = state.score > best;
+    if (isBest) {
+      best = state.score;
+      try { localStorage.setItem('poidhGameBest', String(best)); } catch (e) {}
+    }
+    bestEl.textContent = 'BEST ' + best;
+    document.getElementById('overEmoji').textContent = timeUp ? '🏆' : '💔';
+    document.getElementById('overTitle').textContent = timeUp ? 'PROOF DELIVERED' : 'BUSTED BY A FAKE';
+    document.getElementById('finalScore').textContent = state.score;
+    document.getElementById('newBest').classList.toggle('hidden', !isBest);
+    document.getElementById('overStats').innerHTML =
+      '📸 <b>' + state.captured + '</b> proofs captured · 🔥 best combo <b>' + state.bestCombo + '</b><br>' +
+      '💬 fakes tapped: <b>' + state.fakesHit + '</b> · best score: <b>' + best + '</b>';
+    overScreen.classList.remove('hidden');
+    sfx(timeUp ? 'win' : 'over');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', function () { ac(); startGame(); });
+  document.getElementById('againBtn').addEventListener('click', function () { ac(); startGame(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  /* Screenshot/demo mode: ?shot=1 starts a staged mid-game scene using the real game logic */
+  if (/[?&]shot=1/.test(location.search)) {
+    startGame();
+    var fw = field.clientWidth;
+    var a = spawn({ x: fw * 0.12, y: 60 });
+    var b = spawn({ x: fw * 0.55, y: 130 });
+    var c = spawn({ x: fw * 0.30, y: 210 });
+    captureItem(a); captureItem(b); captureItem(c);
+    spawn({ x: fw * 0.08, y: 120 });
+    spawn({ x: fw * 0.62, y: 60 });
+    spawn({ x: fw * 0.38, y: 260 });
+    spawn({ fake: true, x: fw * 0.52, y: 330 });
+    spawn({ gold: true, x: fw * 0.16, y: 400 });
+    spawn({ x: fw * 0.66, y: 470 });
+  }
+})();
+</script>
+</body>
+</html>
